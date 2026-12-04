@@ -1,6 +1,6 @@
 # LLM Cost Router
 
-## Project overview 
+## Project overview  
 
 LLM Cost Router is an educational prototype and research project for comparing local and hosted language-model tiers, recording routing outcomes, and evaluating answer correctness from cached responses. The runtime router uses a rule-based complexity score; a separate question-only classifier was evaluated as an exploratory experiment and is **not used for live routing**. This is not a production-ready service, and no verified dollar savings are claimed.
 
