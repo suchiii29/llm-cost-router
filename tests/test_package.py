@@ -187,6 +187,25 @@ class CostAndStorageTests(unittest.TestCase):
                 self.assertIsNone(row.total_tokens)
 
     @patch("app.routing.router.ask_tier")
+    def test_failed_ollama_then_groq_still_records_actual_cost(self, ask):
+        settings = sample_settings().model_copy(update={"enabled_tiers": [0, 1]})
+        settings.tiers[1] = settings.tier(1).model_copy(
+            update={"input_usd_per_million": 1, "output_usd_per_million": 2}
+        )
+        ask.side_effect = [
+            ProviderHTTPError("Ollama unavailable", 503, True),
+            FakeProvider().generate("question", "small"),
+        ]
+        with patch("app.routing.router.log_request", return_value=1):
+            result = route_question("hello", settings=settings, display=False)
+
+        self.assertEqual(len(result["api_attempts"]), 2)
+        self.assertEqual(result["api_attempts"][0]["provider"], "ollama")
+        self.assertEqual(result["api_attempts"][1]["provider"], "groq")
+        self.assertAlmostEqual(result["cost_usd"], 0.000025)
+
+
+    @patch("app.routing.router.ask_tier")
     def test_unknown_fallback_attempt_keeps_cost_unavailable(self, ask):
         settings = sample_settings().model_copy(update={"enabled_tiers": [1, 2]})
         ask.side_effect = [

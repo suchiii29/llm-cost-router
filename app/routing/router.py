@@ -226,7 +226,8 @@ def route_question(
         for item in attempts
     )
     has_unknown_attempt = any(
-        item["outcome"] != "success"
+        item["provider"] != "ollama"
+        and item["outcome"] != "success"
         and (item.get("input_tokens") is None or item.get("output_tokens") is None)
         for item in attempts
     )
