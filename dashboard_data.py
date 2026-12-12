@@ -304,6 +304,7 @@ def summarize_requests(
         and row.get("output_tokens") is not None
         and row.get("token_source") in ("provider", "estimated")
     ]
+    complete_token_usage = bool(rows) and len(token_rows) == len(rows)
     return {
         "requests": count,
         "tier_counts": tiers,
@@ -318,8 +319,8 @@ def summarize_requests(
         "measured_api_cost_usd": total_actual,
         "estimated_api_cost_usd": total_estimated,
         "local_api_cost_usd": total_local,
-        "total_input_tokens": sum(int(row["input_tokens"]) for row in token_rows) if token_rows else 0,
-        "total_output_tokens": sum(int(row["output_tokens"]) for row in token_rows) if token_rows else 0,
+        "total_input_tokens": sum(int(row["input_tokens"]) for row in token_rows) if complete_token_usage else None,
+        "total_output_tokens": sum(int(row["output_tokens"]) for row in token_rows) if complete_token_usage else None,
         "average_api_cost_usd": total_actual / len(measured_costs) if measured_costs else None,
         "cost_by_model": model_costs,
         "cost_by_tier": tier_costs,

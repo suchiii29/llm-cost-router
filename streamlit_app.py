@@ -89,14 +89,17 @@ def _display_row(row: dict[str, Any], settings) -> dict[str, Any]:
 def _detail_panel(row: dict[str, Any], *, title: str = "Request details") -> None:
     st.subheader(title)
     left, right = st.columns(2)
-    left.metric("Score", row.get("score", "Unavailable"))
+    score = row.get("score")
+    left.metric("Complexity score", score if score is not None else "Unavailable")
     right.metric("Token source", row.get("token_source", "Unavailable"))
-    st.markdown("**Routed to vs. served model**")
-    served_tier = served_tier_label(row)
-    st.write(
-        f"{row.get('routed_to', 'unknown')} → {served_tier}, "
-        f"{row.get('model', 'unknown')}"
+    st.caption(
+        "The rule-based score counts complexity signals; it is not an answer-quality score. "
+        "A score of zero means no configured signals were detected."
     )
+    st.markdown("**Routing decision**")
+    served_tier = served_tier_label(row)
+    st.write(f"The router initially selected {row.get('routed_to', 'unknown')}.")
+    st.write(f"The request was served by {served_tier} ({row.get('model', 'unknown')}).")
     st.markdown("**Reasons**")
     reasons = row.get("reasons") or []
     if reasons:
@@ -105,7 +108,10 @@ def _detail_panel(row: dict[str, Any], *, title: str = "Request details") -> Non
     else:
         st.write("No strong complexity indicators detected.")
     if row.get("fallback"):
-        st.warning(f"Fallback used: {row.get('fallback_reason') or 'reason unavailable'}")
+        st.warning(
+            "Fallback occurred because "
+            f"{row.get('fallback_reason') or 'the earlier provider attempt failed'}."
+        )
     if row.get("answer"):
         st.markdown("**Answer**")
         st.markdown(row["answer"])
@@ -221,6 +227,10 @@ replay_mode = st.toggle(
     key="replay_mode",
     value=False,
 )
+st.info(
+    "Replay mode uses a deterministic fake provider to demonstrate routing and reporting. "
+    "It does not make real model API calls and does not measure actual provider costs."
+)
 override_labels = {
     "Automatic": None,
     "Local": "local",
@@ -241,6 +251,11 @@ with st.form("ask_router_form", clear_on_submit=False):
         min_value=0,
         max_value=12,
         value=settings.complexity_threshold,
+    )
+    st.caption(
+        f"Complexity is a rule-based signal score. Scores at or above {threshold} "
+        "select the strong tier automatically; lower scores select local when enabled. "
+        "A score of zero means no configured complexity signals were detected, not zero answer quality."
     )
     submitted = st.form_submit_button("Ask Router", type="primary")
 

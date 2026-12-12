@@ -71,6 +71,8 @@ def add_request(
     overridden: bool = False,
     cost: float | None = 0.0,
     baseline: float | None = 0.0,
+    input_tokens: int | None = 10,
+    output_tokens: int | None = 5,
 ) -> int:
     chosen_tier = settings.tier(tier)
     return log_request(
@@ -82,8 +84,8 @@ def add_request(
         fallback=fallback,
         fallback_reason="HTTP 503" if fallback else None,
         overridden=overridden,
-        input_tokens=10,
-        output_tokens=5,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
         token_source="provider",
         latency_ms=latency,
         cost_usd=cost,
@@ -185,15 +187,33 @@ class DashboardDataTests(unittest.TestCase):
     def test_summary_handles_empty_and_unavailable_usage_without_fake_savings(self):
         empty = summarize_requests([], self.settings)
         self.assertIsNone(empty["measured_api_cost_usd"])
-        self.assertEqual(empty["total_input_tokens"], 0)
+        self.assertIsNone(empty["total_input_tokens"])
+        self.assertIsNone(empty["total_output_tokens"])
         self.assertIsNone(empty["savings_percentage"])
         add_request(
             self.settings, question="unknown", tier=1, score=3, latency=0,
-            cost=None, baseline=None,
+            cost=None, baseline=None, input_tokens=None, output_tokens=None,
         )
         summary = summarize_requests(load_request_history(self.settings), self.settings)
         self.assertIsNone(summary["estimated_savings_usd"])
         self.assertEqual(summary["unavailable_cost_requests"], 1)
+        self.assertIsNone(summary["total_input_tokens"])
+        self.assertIsNone(summary["total_output_tokens"])
+
+    def test_token_totals_are_unavailable_when_history_is_partial(self):
+        add_request(
+            self.settings, question="known", tier=1, score=3, latency=20,
+            cost=0.00002, baseline=0.0001,
+        )
+        add_request(
+            self.settings, question="unknown", tier=2, score=4, latency=30,
+            cost=None, baseline=None, input_tokens=None, output_tokens=None,
+        )
+
+        summary = summarize_requests(load_request_history(self.settings), self.settings)
+
+        self.assertIsNone(summary["total_input_tokens"])
+        self.assertIsNone(summary["total_output_tokens"])
 
     def test_remote_config_and_history_use_authenticated_backend_endpoints(self):
         config_response = Mock(status_code=200)
