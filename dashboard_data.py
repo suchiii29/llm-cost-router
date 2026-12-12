@@ -309,7 +309,7 @@ def summarize_requests(
         "requests": count,
         "tier_counts": tiers,
         "tier_shares": {
-            tier_id: (tier_count / count if count else 0.0)
+            tier_id: (tier_count / count if count else None)
             for tier_id, tier_count in tiers.items()
         },
         "fallbacks": sum(bool(row.get("fallback")) for row in rows),
@@ -375,6 +375,15 @@ def filter_requests(
             continue
         filtered.append(row)
     return filtered
+
+
+def format_metric_value(
+    value: Optional[int | float], format_spec: str = "", suffix: str = ""
+) -> str:
+    """Format an optional numeric dashboard value without inventing a zero."""
+    if value is None:
+        return "Unavailable"
+    return f"{value:{format_spec}}{suffix}"
 
 
 def format_cost(value: Optional[float], cost_status: Optional[str] = None) -> str:

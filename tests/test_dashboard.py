@@ -5,12 +5,14 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from sqlalchemy.exc import SQLAlchemyError
+from streamlit.testing.v1 import AppTest
 
 from app.config import Settings, TierSettings
 from app.storage.db import log_request
 from dashboard_data import (
     filter_requests,
     format_cost,
+    format_metric_value,
     load_api_config,
     load_api_request_history,
     load_request_history,
@@ -189,6 +191,7 @@ class DashboardDataTests(unittest.TestCase):
         self.assertIsNone(empty["measured_api_cost_usd"])
         self.assertIsNone(empty["total_input_tokens"])
         self.assertIsNone(empty["total_output_tokens"])
+        self.assertEqual(empty["tier_shares"], {0: None, 1: None, 2: None})
         self.assertIsNone(empty["savings_percentage"])
         add_request(
             self.settings, question="unknown", tier=1, score=3, latency=0,
@@ -214,6 +217,17 @@ class DashboardDataTests(unittest.TestCase):
 
         self.assertIsNone(summary["total_input_tokens"])
         self.assertIsNone(summary["total_output_tokens"])
+
+    def test_real_zero_token_usage_is_preserved_in_aggregate(self):
+        add_request(
+            self.settings, question="zero usage", tier=1, score=1, latency=20,
+            input_tokens=0, output_tokens=0,
+        )
+
+        summary = summarize_requests(load_request_history(self.settings), self.settings)
+
+        self.assertEqual(summary["total_input_tokens"], 0)
+        self.assertEqual(summary["total_output_tokens"], 0)
 
     def test_remote_config_and_history_use_authenticated_backend_endpoints(self):
         config_response = Mock(status_code=200)
@@ -318,6 +332,39 @@ class DashboardDataTests(unittest.TestCase):
         self.assertIn("hardware/electricity unmeasured", format_cost(0.0, "local"))
         self.assertEqual(format_cost(None, "unknown"), "Cost unavailable")
         self.assertIn("(unknown)", format_cost(0.1, "unknown"))
+
+    def test_optional_dashboard_formatting_preserves_missing_and_zero_values(self):
+        self.assertEqual(format_metric_value(None, ","), "Unavailable")
+        self.assertEqual(format_metric_value(0, ","), "0")
+        self.assertEqual(format_metric_value(None, ".1f", "%"), "Unavailable")
+        self.assertEqual(format_metric_value(0.0, ".1f", "%"), "0.0%")
+        self.assertEqual(format_cost(None, "actual"), "Cost unavailable")
+        self.assertEqual(format_cost(0.0, "actual"), "$0.00000000 (actual)")
+
+    def test_empty_live_history_dashboard_renders_missing_metrics_safely(self):
+        api_config = {
+            "tiers": [tier.model_dump() for tier in self.settings.tiers]
+        }
+        with (
+            patch.dict(
+                "os.environ",
+                {"API_URL": "http://router", "ROUTER_API_KEY": "test-key"},
+            ),
+            patch("dashboard_data.load_api_config", return_value=api_config),
+            patch("dashboard_data.load_api_request_history", return_value=[]),
+            patch("dashboard_data.load_request_history", return_value=[]),
+        ):
+            app = AppTest.from_file(
+                Path(__file__).resolve().parents[1] / "streamlit_app.py"
+            ).run()
+
+        self.assertEqual(len(app.exception), 0)
+        metrics = {metric.label: metric.value for metric in app.metric}
+        self.assertEqual(metrics["Requests"], "0")
+        self.assertEqual(metrics["Tier 0 share"], "Unavailable")
+        self.assertEqual(metrics["Input tokens"], "Unavailable")
+        self.assertEqual(metrics["Output tokens"], "Unavailable")
+        self.assertEqual(metrics["Actual API cost"], "Cost unavailable")
 
     def test_unavailable_cost_explanations_use_existing_status_metadata(self):
         self.assertEqual(
