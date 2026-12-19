@@ -72,6 +72,57 @@ The current [official Groq model pages](https://console.groq.com/docs/models) li
 
 Groq `prompt_tokens` and `completion_tokens`, and Ollama `prompt_eval_count` and `eval_count`, are captured from provider responses. Missing metadata stays null; character-based token estimates are never used for cost tracking. Cost is calculated as `(input_tokens × input_rate + output_tokens × output_rate) / 1,000,000`, using decimal arithmetic before storing USD values. For fallback, the router retains each successful provider attempt and adds its cost. If an attempt fails without usage data, request cost is unavailable because total billable usage cannot be established. Pricing rates are stored with each request so later rate changes do not rewrite history. The SQLite schema is extended additively; older requests remain readable and are labeled as legacy estimates or unavailable.
 
+## Setup on Windows
+
+The following instructions use Windows PowerShell.
+
+**1. Clone the repository and navigate to the project directory:**
+
+```powershell
+git clone https://github.com/suchiii29/llm-cost-router.git
+cd llm-cost-router
+```
+
+**2. Create and activate a virtual environment:**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks script execution, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Then activate the environment again.
+
+**3. Install the project dependencies:**
+
+```powershell
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+**4. Configure environment variables:**
+
+Create a local `.env` file from the example if one does not already exist:
+
+```powershell
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
+
+Open `.env` and configure the required credentials and settings.
+
+Never commit real API keys or credentials to GitHub.
+
+**5. Run the application:**
+
+Follow the [Run the application](#run-the-application) section below.
+
 ## Run the application
 
 The interactive router calls Ollama for LOW questions and Groq for HIGH questions or fallback attempts:
