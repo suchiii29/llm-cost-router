@@ -12,6 +12,7 @@ from dashboard_data import (
     api_url_from_env,
     filter_requests,
     format_cost,
+    format_metric_value,
     load_api_config,
     load_api_request_history,
     load_request_history,
@@ -159,30 +160,34 @@ summary = summarize_requests(rows, settings) if history_available else None
 
 st.header("Overview")
 cards = st.columns(6)
-cards[0].metric("Requests", summary["requests"] if summary else "Unavailable")
+cards[0].metric("Requests", format_metric_value(summary.get("requests") if summary is not None else None))
 for column, tier in zip(cards[1:4], settings.tiers):
-    if summary:
-        share = summary["tier_shares"].get(tier.id, 0.0)
-        count = summary["tier_counts"].get(tier.id, 0)
-        column.metric(f"Tier {tier.id} share", f"{share:.0%}", delta=f"{count} requests")
-    else:
-        column.metric(f"Tier {tier.id} share", "Unavailable")
-cards[4].metric("Fallbacks", summary["fallbacks"] if summary else "Unavailable")
-cards[5].metric("Overrides", summary["overrides"] if summary else "Unavailable")
+    share = summary["tier_shares"].get(tier.id) if summary is not None else None
+    count = summary["tier_counts"].get(tier.id) if summary is not None else None
+    column.metric(
+        f"Tier {tier.id} share",
+        format_metric_value(share, ".0%"),
+        delta=(
+            f"{format_metric_value(count)} requests"
+            if count is not None else "Unavailable"
+        ),
+    )
+cards[4].metric("Fallbacks", format_metric_value(summary.get("fallbacks") if summary is not None else None))
+cards[5].metric("Overrides", format_metric_value(summary.get("overrides") if summary is not None else None))
 
 st.header("Cost Analytics")
 cost_cards = st.columns(5)
-cost_cards[0].metric("Actual API cost", format_cost(summary["measured_api_cost_usd"], "actual") if summary else "Unavailable")
-cost_cards[1].metric("Input tokens", f"{summary['total_input_tokens']:,}" if summary else "Unavailable")
-cost_cards[2].metric("Output tokens", f"{summary['total_output_tokens']:,}" if summary else "Unavailable")
-cost_cards[3].metric("Average cost per request", format_cost(summary["average_api_cost_usd"], "actual") if summary else "Unavailable")
-cost_cards[4].metric("Unavailable cost records", summary["unavailable_cost_requests"] if summary else "Unavailable")
+cost_cards[0].metric("Actual API cost", format_cost(summary.get("measured_api_cost_usd") if summary is not None else None, "actual"))
+cost_cards[1].metric("Input tokens", format_metric_value(summary.get("total_input_tokens") if summary is not None else None, ","))
+cost_cards[2].metric("Output tokens", format_metric_value(summary.get("total_output_tokens") if summary is not None else None, ","))
+cost_cards[3].metric("Average cost per request", format_cost(summary.get("average_api_cost_usd") if summary is not None else None, "actual"))
+cost_cards[4].metric("Unavailable cost records", format_metric_value(summary.get("unavailable_cost_requests") if summary is not None else None))
 cost_comparison = st.columns(5)
-cost_comparison[0].metric("Estimated API cost", format_cost(summary["estimated_api_cost_usd"], "estimated") if summary else "Unavailable")
-cost_comparison[1].metric("Local Ollama API cost", format_cost(summary["local_api_cost_usd"], "local") if summary else "Unavailable")
-cost_comparison[2].metric("Estimated always-strong baseline", format_cost(summary["counterfactual_strong_cost_usd"], "estimated") if summary else "Unavailable")
-cost_comparison[3].metric("Estimated API savings", format_cost(summary["estimated_savings_usd"], "estimated") if summary else "Unavailable")
-cost_comparison[4].metric("Savings percentage", f"{summary['savings_percentage']:.1f}%" if summary and summary["savings_percentage"] is not None else "Unavailable")
+cost_comparison[0].metric("Estimated API cost", format_cost(summary.get("estimated_api_cost_usd") if summary is not None else None, "estimated"))
+cost_comparison[1].metric("Local Ollama API cost", format_cost(summary.get("local_api_cost_usd") if summary is not None else None, "local"))
+cost_comparison[2].metric("Estimated always-strong baseline", format_cost(summary.get("counterfactual_strong_cost_usd") if summary is not None else None, "estimated"))
+cost_comparison[3].metric("Estimated API savings", format_cost(summary.get("estimated_savings_usd") if summary is not None else None, "estimated"))
+cost_comparison[4].metric("Savings percentage", format_metric_value(summary.get("savings_percentage") if summary is not None else None, ".1f", "%"))
 if summary and summary["cost_by_model"]:
     model_col, tier_col = st.columns(2)
     model_col.markdown("**Measured API cost by model**")
@@ -195,8 +200,8 @@ for column, key, label in zip(
     ("p50_latency_ms", "p95_latency_ms"),
     ("p50 latency", "p95 latency"),
 ):
-    value = summary[key] if summary else None
-    column.metric(label, f"{value:.0f} ms" if value is not None else "Unavailable")
+    value = summary.get(key) if summary is not None else None
+    column.metric(label, format_metric_value(value, ".0f", " ms"))
 if summary and rows and (
     summary["measured_api_cost_usd"] is None
     or summary["comparable_requests"] < summary["requests"]
