@@ -58,6 +58,20 @@ class ApiTests(unittest.TestCase):
             401,
         )
 
+    def test_auth_rejects_requests_when_server_api_key_is_not_configured(self):
+        self.settings.router_api_key = None
+
+        response = self.client.get(
+            "/v1/config",
+            headers=self.auth_headers(),
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "unauthorized",
+        )
+    
     def test_route_validation_and_local_override_with_fake_provider(self):
         bad = self.client.post(
             "/v1/route",
